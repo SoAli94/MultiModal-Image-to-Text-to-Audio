@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Données et modèles : sur le Drive, jamais dans Git
+*.zip
+*.pt
+*.pth
+*.jpg
+*.png
+data/
+sorties/
