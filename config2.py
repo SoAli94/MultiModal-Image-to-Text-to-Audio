@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
 """Projet 2 - VizWiz captioning : chemins et réglages communs.
-Le même fichier marche sur ton PC (Spyder) et dans Colab : il détecte où il tourne."""
+Le même fichier marche sur ton PC (Spyder), dans Colab et dans Kaggle : il détecte où il tourne."""
 import os
 
-SUR_COLAB = os.path.exists("/content")
+SUR_KAGGLE = os.path.exists("/kaggle/working")
+SUR_COLAB = os.path.exists("/content") and not SUR_KAGGLE
 
-if SUR_COLAB:
+if SUR_KAGGLE:
+    DONNEES = "/kaggle/working/data_p2"             # legendes.csv + vocabulaire.json + sorties (sauvés)
+    IMAGES = "/tmp/images"                          # images : hors de /kaggle/working pour ne pas les sauvegarder
+elif SUR_COLAB:
     DONNEES = "/content/drive/MyDrive/data_p2"     # Google Drive
     IMAGES = "/content/images"                      # images dézippées sur le disque de Colab
 else:
