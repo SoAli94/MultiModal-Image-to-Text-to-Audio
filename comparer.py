@@ -17,7 +17,8 @@ import pandas as pd
 
 import config2
 
-MODELES = {"lstm": "CNN + LSTM", "attention": "CNN + LSTM + attention", "transformer": "CNN + Transformer"}
+MODELES = {"lstm": "CNN + LSTM", "attention": "CNN + LSTM + attention", "transformer": "CNN + Transformer",
+           "attention_resnet": "ResNet-50 pré-entraîné + attention (repère)"}
 
 # %% Tableau des scores du test
 lignes = []

@@ -40,7 +40,7 @@ except ImportError:
     from pycocoevalcap.cider.cider import Cider
 
 p = argparse.ArgumentParser()
-p.add_argument("--modele", default="attention", choices=["lstm", "attention", "transformer"])
+p.add_argument("--modele", default="attention", help="nom du dossier dans sorties/ : lstm, attention, transformer, attention_resnet...")
 p.add_argument("--beam", type=int, default=3)
 p.add_argument("--max_photos", type=int, default=None, help="limiter le nombre de photos du test (test rapide)")
 args = p.parse_args()
@@ -51,7 +51,7 @@ print("Appareil :", DEVICE, "| dossier :", DOSSIER)
 
 vocab, _, _, ch_test, _, ds_test = donnees.preparer(batch_size=32, num_workers=0)
 sauve = torch.load(os.path.join(DOSSIER, "meilleur.pt"), map_location=DEVICE)
-modele = ModeleLegende(sauve["type"], len(vocab)).to(DEVICE)
+modele = ModeleLegende(sauve["type"], len(vocab), sauve.get("encodeur", "cnn")).to(DEVICE)
 modele.load_state_dict(sauve["modele"])
 modele.eval()
 

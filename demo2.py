@@ -35,7 +35,7 @@ BEAM = 3
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 vocab = donnees.Vocabulaire.charger()
 sauve = torch.load(os.path.join(config2.SORTIES, MODELE, "meilleur.pt"), map_location=DEVICE)
-modele = ModeleLegende(sauve["type"], len(vocab)).to(DEVICE)
+modele = ModeleLegende(sauve["type"], len(vocab), sauve.get("encodeur", "cnn")).to(DEVICE)
 modele.load_state_dict(sauve["modele"])
 modele.eval()
 print(f"Modèle « {MODELE} » chargé sur {DEVICE}")
