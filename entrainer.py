@@ -40,6 +40,8 @@ except ImportError:
 
 p = argparse.ArgumentParser()
 p.add_argument("--modele", default="lstm", choices=["lstm", "attention", "transformer"])
+p.add_argument("--encodeur", default="cnn", choices=["cnn", "resnet"],
+               help="cnn = from scratch (le projet) ; resnet = ResNet-50 pré-entraîné gelé (point de repère)")
 p.add_argument("--epoques", type=int, default=30)
 p.add_argument("--batch", type=int, default=64)
 p.add_argument("--lr", type=float, default=3e-4)
@@ -50,16 +52,17 @@ args = p.parse_args()
 
 torch.manual_seed(0)
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-DOSSIER = os.path.join(config2.SORTIES, args.modele + ("_essai" if args.essai else ""))
+NOM = args.modele + ("_resnet" if args.encodeur == "resnet" else "")
+DOSSIER = os.path.join(config2.SORTIES, NOM + ("_essai" if args.essai else ""))
 os.makedirs(DOSSIER, exist_ok=True)
 print("Appareil :", DEVICE, "| sorties :", DOSSIER)
 
 vocab, ch_train, ch_val, ch_test, ds_val, ds_test = donnees.preparer(args.batch, args.workers)
-modele = ModeleLegende(args.modele, len(vocab)).to(DEVICE)
-print(f"Modèle {args.modele} : {nb_parametres(modele) / 1e6:.1f} M paramètres")
+modele = ModeleLegende(args.modele, len(vocab), args.encodeur).to(DEVICE)
+print(f"Modèle {NOM} : {nb_parametres(modele) / 1e6:.1f} M paramètres entraînables")
 
 perte_fn = nn.CrossEntropyLoss(ignore_index=donnees.PAD)
-optim = torch.optim.AdamW(modele.parameters(), lr=args.lr, weight_decay=1e-4)
+optim = torch.optim.AdamW([q for q in modele.parameters() if q.requires_grad], lr=args.lr, weight_decay=1e-4)
 planif = torch.optim.lr_scheduler.ReduceLROnPlateau(optim, mode="max", factor=0.5, patience=2)
 scaler = torch.amp.GradScaler(enabled=(DEVICE == "cuda"))
 
@@ -136,7 +139,8 @@ for epoque in range(debut, nb_epoques + 1):
 
     if s["CIDEr"] > meilleur_cider:
         meilleur_cider, sans_progres = s["CIDEr"], 0
-        torch.save({"modele": modele.state_dict(), "type": args.modele, "vocab": vocab.mots}, MEILLEUR)
+        torch.save({"modele": modele.state_dict(), "type": args.modele, "encodeur": args.encodeur,
+                    "vocab": vocab.mots}, MEILLEUR)
         print("    -> nouveau meilleur modèle sauvegardé")
     else:
         sans_progres += 1
