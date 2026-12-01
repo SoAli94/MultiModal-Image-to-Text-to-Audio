@@ -52,6 +52,8 @@ df = df[["IMG", "IMG_CAPTION_SPELLCHECKED", "TRAIN_VAL_TEST", *DEFAUTS]].rename(
 print("Colonne TRAIN_VAL_TEST du fichier :", df.split.str.lower().value_counts().to_dict())
 df["split"] = df.image.str.extract(r"VizWiz_(train|val|test)_", expand=False)
 print("Split d'après le nom des photos  :", df.split.value_counts().to_dict())
+print("Photos dont le nom ne donne pas le split :", df.split.isna().sum(), "légendes, ex. :",
+      df.image[df.split.isna()].unique()[:5].tolist())
 # La page VizWiz prévient : certaines légendes contiennent un caractère "\r" parasite
 df["legende"] = df.legende.fillna("").str.replace(r"[\r\n]+", " ", regex=True).str.strip()
 df = df[df.legende != ""]

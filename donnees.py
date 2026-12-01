@@ -143,6 +143,10 @@ def assembler_eval(batch):
 def preparer(batch_size=64, num_workers=2, verifier_images=True):
     """Renvoie vocab, chargeur train, chargeur val, chargeur test (+ datasets d'éval pour les références)."""
     df = pd.read_csv(config2.CSV_LEGENDES)
+    sans_split = df.split.isna()
+    if sans_split.any():   # photos dont le nom ne dit pas train / val / test : on les écarte
+        print(f"Légendes sans split (écartées) : {sans_split.sum()}, ex. : {df.image[sans_split].unique()[:3].tolist()}")
+        df = df[~sans_split]
     if verifier_images:   # on ne garde que les photos réellement présentes dans le dossier
         presentes = {s: set(os.listdir(os.path.join(config2.IMAGES, s))) for s in ["train", "val", "test"]}
         avant = len(df)
