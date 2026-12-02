@@ -88,6 +88,14 @@ TRANSFO_TRAIN = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize(MOY, ECT),
 ])
+# v2 : augmentation un peu plus forte, proche des défauts réels des photos VizWiz (flou de bougé, lumière)
+TRANSFO_TRAIN_V2 = transforms.Compose([
+    transforms.RandomResizedCrop(T, scale=(0.7, 1.0)),
+    transforms.RandomApply([transforms.GaussianBlur(5, sigma=(0.1, 1.5))], p=0.3),   # flou léger, 1 photo sur 3
+    transforms.ColorJitter(0.3, 0.3, 0.3),
+    transforms.ToTensor(),
+    transforms.Normalize(MOY, ECT),
+])
 TRANSFO_EVAL = transforms.Compose([
     transforms.Resize(T),
     transforms.CenterCrop(T),
@@ -103,7 +111,8 @@ def ouvrir(split, nom):
 # ---------------------------------------------------------------- datasets
 class LegendesTrain(Dataset):
     """Un exemple = (photo, une légende encodée)."""
-    def __init__(self, df, vocab):
+    def __init__(self, df, vocab, transfo=None):
+        self.transfo = transfo or TRANSFO_TRAIN
         self.images = df.image.tolist()
         self.legendes = [torch.tensor(vocab.encoder(p)) for p in df.legende]
 
@@ -111,7 +120,7 @@ class LegendesTrain(Dataset):
         return len(self.images)
 
     def __getitem__(self, i):
-        return TRANSFO_TRAIN(ouvrir("train", self.images[i])), self.legendes[i]
+        return self.transfo(ouvrir("train", self.images[i])), self.legendes[i]
 
 
 class PhotosEval(Dataset):
@@ -140,7 +149,10 @@ def assembler_eval(batch):
 
 
 # ---------------------------------------------------------------- tout en un
-def preparer(batch_size=64, num_workers=2, verifier_images=True):
+TOUTE_FAITE = "Quality issues are too severe to recognize visual content."
+
+
+def preparer(batch_size=64, num_workers=2, verifier_images=True, v2=False):
     """Renvoie vocab, chargeur train, chargeur val, chargeur test (+ datasets d'éval pour les références)."""
     df = pd.read_csv(config2.CSV_LEGENDES)
     sans_split = df.split.isna()
@@ -148,7 +160,8 @@ def preparer(batch_size=64, num_workers=2, verifier_images=True):
         print(f"Légendes sans split (écartées) : {sans_split.sum()}, ex. : {df.image[sans_split].unique()[:3].tolist()}")
         df = df[~sans_split]
     if verifier_images:   # on ne garde que les photos réellement présentes dans le dossier
-        presentes = {s: set(os.listdir(os.path.join(config2.IMAGES, s))) for s in ["train", "val", "test"]}
+        dossiers = {s: os.path.join(config2.IMAGES, s) for s in ["train", "val", "test"]}
+        presentes = {s: set(os.listdir(d)) if os.path.isdir(d) else set() for s, d in dossiers.items()}  # dossier absent (ex. PC avec seulement test) = 0 photo
         avant = len(df)
         df = df[[im in presentes[s] for im, s in zip(df.image, df.split)]]
         print(f"Légendes dont la photo est présente : {len(df)} / {avant}")
@@ -160,13 +173,19 @@ def preparer(batch_size=64, num_workers=2, verifier_images=True):
         vocab.sauver()
     print("Taille du vocabulaire :", len(vocab))
 
-    ds_train = LegendesTrain(df[df.split == "train"], vocab)
+    train = df[df.split == "train"]
+    if v2:   # v2 : on retire la phrase toute faite des légendes d'entraînement (pas de val/test, qui restent intacts)
+        tf = " ".join(decouper(TOUTE_FAITE))
+        garder = [" ".join(decouper(l)) != tf for l in train.legende]
+        print(f"v2 : {len(train) - sum(garder)} légendes « quality issues » retirées du train")
+        train = train[garder]
+    ds_train = LegendesTrain(train, vocab, TRANSFO_TRAIN_V2 if v2 else TRANSFO_TRAIN)
     ds_val = PhotosEval(df[df.split == "val"], "val")
     ds_test = PhotosEval(df[df.split == "test"], "test")
     print(f"Train : {len(ds_train)} légendes | Val : {len(ds_val)} photos | Test : {len(ds_test)} photos")
 
     kw = dict(batch_size=batch_size, num_workers=num_workers, pin_memory=torch.cuda.is_available())
-    ch_train = DataLoader(ds_train, shuffle=True, collate_fn=assembler_train, drop_last=True, **kw)
+    ch_train = DataLoader(ds_train, shuffle=len(ds_train) > 0, collate_fn=assembler_train, drop_last=True, **kw)
     ch_val = DataLoader(ds_val, shuffle=False, collate_fn=assembler_eval, **kw)
     ch_test = DataLoader(ds_test, shuffle=False, collate_fn=assembler_eval, **kw)
     return vocab, ch_train, ch_val, ch_test, ds_val, ds_test

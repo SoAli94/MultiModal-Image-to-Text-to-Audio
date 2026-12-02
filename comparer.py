@@ -18,6 +18,7 @@ import pandas as pd
 import config2
 
 MODELES = {"lstm": "CNN + LSTM", "attention": "CNN + LSTM + attention", "transformer": "CNN + Transformer",
+           "transformer_v2": "CNN + Transformer v2",
            "attention_resnet": "ResNet-50 pré-entraîné + attention (repère)"}
 
 # %% Tableau des scores du test

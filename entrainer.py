@@ -47,21 +47,25 @@ p.add_argument("--batch", type=int, default=64)
 p.add_argument("--lr", type=float, default=3e-4)
 p.add_argument("--patience", type=int, default=5)
 p.add_argument("--workers", type=int, default=2)
+p.add_argument("--v2", action="store_true",
+               help="v2 : sans les légendes « quality issues » au train + label smoothing 0.1 + flou/couleurs")
 p.add_argument("--essai", action="store_true", help="test rapide : 20 batchs par époque, 2 époques")
 args = p.parse_args()
 
 torch.manual_seed(0)
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-NOM = args.modele + ("_resnet" if args.encodeur == "resnet" else "")
+NOM = args.modele + ("_resnet" if args.encodeur == "resnet" else "") + ("_v2" if args.v2 else "")
 DOSSIER = os.path.join(config2.SORTIES, NOM + ("_essai" if args.essai else ""))
 os.makedirs(DOSSIER, exist_ok=True)
 print("Appareil :", DEVICE, "| sorties :", DOSSIER)
 
-vocab, ch_train, ch_val, ch_test, ds_val, ds_test = donnees.preparer(args.batch, args.workers)
+vocab, ch_train, ch_val, ch_test, ds_val, ds_test = donnees.preparer(args.batch, args.workers, v2=args.v2)
 modele = ModeleLegende(args.modele, len(vocab), args.encodeur).to(DEVICE)
 print(f"Modèle {NOM} : {nb_parametres(modele) / 1e6:.1f} M paramètres entraînables")
 
-perte_fn = nn.CrossEntropyLoss(ignore_index=donnees.PAD)
+# v2 : label smoothing 0.1 (Szegedy 2016, Müller 2019) : la cible n'est plus 100 % sur le mot humain,
+# 10 % sont répartis sur le reste du vocabulaire -> modèle moins sûr de lui, moins de phrases « par cœur »
+perte_fn = nn.CrossEntropyLoss(ignore_index=donnees.PAD, label_smoothing=0.1 if args.v2 else 0.0)
 optim = torch.optim.AdamW([q for q in modele.parameters() if q.requires_grad], lr=args.lr, weight_decay=1e-4)
 planif = torch.optim.lr_scheduler.ReduceLROnPlateau(optim, mode="max", factor=0.5, patience=2)
 scaler = torch.amp.GradScaler(enabled=(DEVICE == "cuda"))
@@ -139,7 +143,7 @@ for epoque in range(debut, nb_epoques + 1):
 
     if s["CIDEr"] > meilleur_cider:
         meilleur_cider, sans_progres = s["CIDEr"], 0
-        torch.save({"modele": modele.state_dict(), "type": args.modele, "encodeur": args.encodeur,
+        torch.save({"modele": modele.state_dict(), "type": args.modele, "encodeur": args.encodeur, "v2": args.v2,
                     "vocab": vocab.mots}, MEILLEUR)
         print("    -> nouveau meilleur modèle sauvegardé")
     else:
