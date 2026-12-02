@@ -29,7 +29,7 @@ import config2
 import donnees
 from modeles import ModeleLegende
 
-MODELE = "attention"     # le meilleur d'après comparer.py : "lstm", "attention" ou "transformer"
+MODELE = "transformer_v2"   # meilleur modèle FROM SCRATCH (CIDEr 33.3 photos normales). Repère pré-entraîné : "attention_resnet"
 BEAM = 3
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"

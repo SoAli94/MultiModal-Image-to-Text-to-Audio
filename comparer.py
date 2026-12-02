@@ -35,6 +35,23 @@ tableau = pd.DataFrame(lignes).round(1)
 print(tableau.to_string(index=False))
 tableau.to_csv(os.path.join(config2.SORTIES, "comparaison.csv"), index=False)
 
+# %% Comparaison HONNÊTE : photos normales, décodage hybride (fichiers analyse_beam.csv d'analyser_beam.py)
+# Le score global en greedy/beam est gonflé par la phrase « quality issues » : on compare ici sans elle.
+lignes = []
+for m, nom in MODELES.items():
+    f = os.path.join(config2.SORTIES, m, "analyse_beam.csv")
+    if os.path.exists(f):
+        a = pd.read_csv(f)
+        r = a[a["photos"].str.startswith("normales") & (a["décodage"] == "hybride")].iloc[0]
+        lignes.append({"modèle": nom, "BLEU-1": r["BLEU-1"], "BLEU-4": r["BLEU-4"], "CIDEr": r["CIDEr"],
+                       "% « quality issues »": r["% quality issues"]})
+    else:
+        print("Pas encore d'analyse_beam.csv pour", m, "(lancer evaluer.py puis analyser_beam.py)")
+if lignes:
+    honnete = pd.DataFrame(lignes).round(1).sort_values("CIDEr", ascending=False)
+    print("\nPhotos normales, décodage hybride :\n", honnete.to_string(index=False))
+    honnete.to_csv(os.path.join(config2.SORTIES, "comparaison_normales_hybride.csv"), index=False)
+
 # %% Courbes d'apprentissage (une ligne par époque)
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 for m, nom in MODELES.items():
