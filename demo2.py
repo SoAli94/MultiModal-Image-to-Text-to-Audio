@@ -46,19 +46,35 @@ _test = _df[_df.split == "test"]
 REFS = _test.groupby("image").legende.apply(list).to_dict()
 PHOTOS_TEST = [p for p in REFS if os.path.exists(os.path.join(config2.IMAGES, "test", p))]
 
+# Voix : pyttsx3 (Windows). Bug connu de pyttsx3 dans Spyder : le même moteur ne parle qu'une fois.
+# -> on crée un moteur NEUF à chaque phrase.
 try:
     import pyttsx3
-    VOIX = pyttsx3.init()
-    VOIX.setProperty("rate", 160)
-except Exception as e:          # pas installé, ou pas de voix disponible
-    VOIX = None
-    print("Pas de voix (pip install pyttsx3) :", e)
+    VOIX_OK = True
+except ImportError:
+    VOIX_OK = False
+    print("Pas de voix : pip install pyttsx3")
+
+
+def _voix_anglaise(moteur):
+    for v in moteur.getProperty("voices"):
+        if any(k in (v.name + v.id).lower() for k in ("english", "en-us", "en_us", "en-gb", "zira", "david")):
+            return v
+    return None
 
 
 def dire(phrase):
-    if VOIX is not None:
-        VOIX.say(phrase)
-        VOIX.runAndWait()
+    if not VOIX_OK:
+        return
+    moteur = pyttsx3.init()
+    moteur.setProperty("rate", 160)
+    v = _voix_anglaise(moteur)
+    if v is not None:
+        moteur.setProperty("voice", v.id)
+    moteur.say(phrase)
+    moteur.runAndWait()
+    moteur.stop()
+    del moteur
 
 
 def legender(photo):
@@ -75,10 +91,10 @@ def afficher(photo, legende, alphas=None, references=None):
     ax = fig.add_subplot(1, 2, 1) if avec_att else fig.add_subplot(1, 1, 1)
     ax.imshow(photo)
     ax.axis("off")
-    titre = "Modèle : " + legende
+    titre = textwrap.fill("Modèle : " + legende, 60)
     if references:
-        titre += "\n" + textwrap.fill("Humain : " + references[0], 60)
-    ax.set_title(textwrap.fill(titre, 60), fontsize=11, loc="left")
+        titre += "\n\n" + textwrap.fill("Humain : " + references[0], 60)   # retour à la ligne entre les deux
+    ax.set_title(titre, fontsize=11, loc="left")
     if avec_att:   # petite grille : où le modèle regarde pour les 6 premiers mots
         redim, recadre = donnees.TRANSFO_EVAL.transforms[:2]
         img = np.asarray(recadre(redim(photo.convert("RGB"))))
@@ -92,7 +108,8 @@ def afficher(photo, legende, alphas=None, references=None):
             a.set_title(mots[k], fontsize=10)
             a.axis("off")
     plt.tight_layout()
-    plt.show()
+    plt.show(block=False)   # n'attend pas qu'on ferme la fenêtre : l'audio part pendant l'affichage
+    plt.pause(0.5)          # laisse le temps à la fenêtre de se dessiner avant la voix
     print("Légende :", legende)
     if references:
         print("Légendes humaines :")
@@ -105,6 +122,7 @@ def demo_hasard(graine=None):
     """Une photo du TEST au hasard, légendée puis lue à voix haute."""
     nom = random.Random(graine).choice(PHOTOS_TEST)
     photo = donnees.ouvrir("test", nom)
+    print("Photo :", os.path.join(config2.IMAGES, "test", nom))   # chemin à réutiliser dans demo_perso(r"...")
     legende, alphas = legender(photo)
     afficher(photo, legende, alphas, REFS[nom])
     dire(legende)
@@ -128,4 +146,5 @@ def demo_perso(photo_ou_lien):
 
 
 demo_hasard()
-# demo_perso(r"C:\Users\salah\Pictures\ma_photo.jpg")
+ # demo_perso(r"C:\Users\salah\Documents\data_p2\images\test\VizWiz_test_00007305.jpg")
+
